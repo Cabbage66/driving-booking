@@ -94,6 +94,14 @@ pnpm dev:admin
 
 上传后的文件会保存到运行目录下的 `runtime-uploads/`。该目录属于运行时数据，不提交到 GitHub。后端会自动创建目录，前端使用接口返回的 `/api/v1/media/...` 地址展示资源。
 
+默认上传限制为单文件 500MB、单次请求 500MB。如需调整，可在启动后端前设置：
+
+```bash
+export APP_UPLOAD_MAX_FILE_SIZE=800MB
+export APP_UPLOAD_MAX_REQUEST_SIZE=800MB
+export APP_UPLOAD_MAX_SWALLOW_SIZE=800MB
+```
+
 如果使用网络视频：
 
 - `mp4`、`webm` 等视频直链会直接用播放器播放

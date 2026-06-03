@@ -330,11 +330,27 @@ const isVideoUrl = (value: string): boolean =>
 const MEDIA_URL_PATTERN = /((?:https?:\/\/|\/)?[^\s"'<>]*(?:media|runtime-uploads|learning-cover|learning-image|learning-video|question-image)\/[^\s"'<>]+\.(?:png|jpe?g|gif|webp|svg|avif|bmp|mp4|webm|ogg|mov|m4v|m3u8)[^\s"'<>]*|https?:\/\/[^\s"'<>]+\.(?:png|jpe?g|gif|webp|svg|avif|bmp|mp4|webm|ogg|mov|m4v|m3u8)[^\s"'<>]*|\/[^\s"'<>]+\.(?:png|jpe?g|gif|webp|svg|avif|bmp|mp4|webm|ogg|mov|m4v|m3u8)[^\s"'<>]*)/gi
 const MEDIA_SCENES = ['learning-cover', 'learning-image', 'learning-video', 'question-image']
 
+const stripWrappingQuotes = (value: string): string => value.trim().replace(/^["']|["']$/g, '')
+
+const extractLocalFilePath = (value: string): string => {
+  const decoded = stripWrappingQuotes(value)
+  const matched = decoded.match(/[A-Za-z]:[\\/][^"']+/)
+  return matched ? stripWrappingQuotes(matched[0]) : decoded
+}
+
+const isLocalFilePath = (value: string): boolean => {
+  const stripped = extractLocalFilePath(value)
+  return /^[A-Za-z]:[\\/]/.test(stripped) || /^file:\/\//i.test(stripped) || /^\\\\/.test(stripped)
+}
+
 const extractMediaUrls = (value: string): string[] =>
   Array.from(new Set(value.match(MEDIA_URL_PATTERN) ?? []))
 
 const normalizeDisplayMediaUrl = (value: string): string => {
-  const trimmed = value.trim()
+  const trimmed = stripWrappingQuotes(value)
+  if (isLocalFilePath(trimmed)) {
+    return extractLocalFilePath(trimmed)
+  }
   if (/^(https?:)?\/\//i.test(trimmed) || /^(data|blob):/i.test(trimmed) || trimmed.startsWith('/api/')) {
     return trimmed
   }
@@ -388,6 +404,16 @@ function DisplayImage({
 }) {
   const [failed, setFailed] = useState(false)
   const normalizedSrc = normalizeDisplayMediaUrl(src)
+
+  if (isLocalFilePath(normalizedSrc)) {
+    return (
+      <div className="media-fallback">
+        <strong>本地路径无法在系统中展示</strong>
+        <p>{normalizedSrc}</p>
+        <span>请管理员使用上传按钮上传图片，保存系统返回的 /api/v1/media/... 地址。</span>
+      </div>
+    )
+  }
 
   if (failed) {
     return (

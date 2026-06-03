@@ -157,6 +157,9 @@ public class LearningService {
 
     @Transactional
     public LearningMaterialDto createMaterial(CreateLearningMaterialRequest request) {
+        rejectLocalMediaPath(request.getCoverUrl());
+        rejectLocalMediaPath(request.getVideoUrl());
+        rejectLocalMediaPath(request.getContentText());
         LearningMaterialEntity entity = new LearningMaterialEntity();
         entity.setCategoryId(request.getCategoryId());
         entity.setTitle(request.getTitle());
@@ -177,6 +180,9 @@ public class LearningService {
         if (current == null) {
             throw BusinessException.of(ErrorCode.NOT_FOUND, "资料不存在");
         }
+        rejectLocalMediaPath(request.getCoverUrl());
+        rejectLocalMediaPath(request.getVideoUrl());
+        rejectLocalMediaPath(request.getContentText());
         LearningMaterialEntity update = new LearningMaterialEntity();
         update.setId(id);
         update.setCategoryId(request.getCategoryId());
@@ -329,5 +335,15 @@ public class LearningService {
             }
         }
         return roots;
+    }
+
+    private void rejectLocalMediaPath(String value) {
+        if (value == null || value.isBlank()) {
+            return;
+        }
+        String trimmed = value.trim().replaceAll("^['\\\"]|['\\\"]$", "");
+        if (trimmed.matches(".*[A-Za-z]:[\\\\/].*") || trimmed.toLowerCase().startsWith("file://") || trimmed.startsWith("\\\\")) {
+            throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "请先上传本地图片或视频，不能直接保存本地文件路径");
+        }
     }
 }

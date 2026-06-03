@@ -14,6 +14,7 @@ import org.springframework.validation.BindException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 @Slf4j
 @RestControllerAdvice
@@ -49,6 +50,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiResponse<Void>> handleForbidden(AccessDeniedException ex, HttpServletRequest request) {
         return ResponseEntity.ok(ApiResponse.error(ErrorCode.FORBIDDEN, ex.getMessage(), request.getAttribute("requestId") + ""));
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMaxUploadSize(MaxUploadSizeExceededException ex, HttpServletRequest request) {
+        String message = "上传文件过大，当前默认支持单文件最大 500MB。需要更大文件时可调整 APP_UPLOAD_MAX_FILE_SIZE 和 APP_UPLOAD_MAX_REQUEST_SIZE。";
+        return ResponseEntity.ok(ApiResponse.error(ErrorCode.VALIDATION_ERROR, message, request.getAttribute("requestId") + ""));
     }
 
     @ExceptionHandler(Exception.class)

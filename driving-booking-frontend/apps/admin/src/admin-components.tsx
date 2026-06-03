@@ -34,8 +34,37 @@ type AdminDataTableProps<T> = {
 
 const MEDIA_SCENES = ['learning-cover', 'learning-image', 'learning-video', 'question-image']
 
+const stripWrappingQuotes = (value: string): string => value.trim().replace(/^["']|["']$/g, '')
+
+const extractLocalFilePath = (value: string): string => {
+  const decoded = stripWrappingQuotes(value)
+  const matched = decoded.match(/[A-Za-z]:[\\/][^"']+/)
+  return matched ? stripWrappingQuotes(matched[0]) : decoded
+}
+
+const isLocalFilePath = (value: string): boolean => {
+  const stripped = extractLocalFilePath(value)
+  return (
+    /^[A-Za-z]:[\\/]/.test(stripped) ||
+    /^file:\/\//i.test(stripped) ||
+    /^\\\\/.test(stripped)
+  )
+}
+
+const sameMediaValue = (left: string, right: string): boolean =>
+  stripWrappingQuotes(left) === stripWrappingQuotes(right)
+
+const isNewLocalFilePath = (value: string, initialValue: string): boolean =>
+  isLocalFilePath(value) && !sameMediaValue(value, initialValue)
+
+const omitUnchangedLocalPath = (value: string, initialValue: string): string =>
+  isLocalFilePath(value) && sameMediaValue(value, initialValue) ? '' : value.trim()
+
 const normalizePreviewMediaUrl = (value: string): string => {
-  const trimmed = value.trim()
+  const trimmed = stripWrappingQuotes(value)
+  if (isLocalFilePath(trimmed)) {
+    return extractLocalFilePath(trimmed)
+  }
   if (/^(https?:)?\/\//i.test(trimmed) || /^(data|blob):/i.test(trimmed) || trimmed.startsWith('/api/')) {
     return trimmed
   }
@@ -82,6 +111,16 @@ function PreviewImage({ src, alt }: { src: string; alt: string }) {
   const [failed, setFailed] = useState(false)
   const normalizedSrc = normalizePreviewMediaUrl(src)
 
+  if (isLocalFilePath(normalizedSrc)) {
+    return (
+      <div className="preview-fallback">
+        <strong>本地路径无法在系统中展示</strong>
+        <p>{normalizedSrc}</p>
+        <span>请使用上传按钮上传图片，保存系统返回的 /api/v1/media/... 地址。</span>
+      </div>
+    )
+  }
+
   if (failed) {
     return (
       <div className="preview-fallback">
@@ -110,6 +149,16 @@ function PreviewVideo({ src, title }: { src: string; title: string }) {
   const [failed, setFailed] = useState(false)
   const normalizedSrc = normalizePreviewMediaUrl(src)
   const embedUrl = getPreviewEmbedUrl(normalizedSrc)
+
+  if (isLocalFilePath(normalizedSrc)) {
+    return (
+      <div className="preview-fallback">
+        <strong>本地路径无法在系统中展示</strong>
+        <p>{normalizedSrc}</p>
+        <span>请使用上传按钮上传视频，保存系统返回的 /api/v1/media/... 地址。</span>
+      </div>
+    )
+  }
 
   if (isDirectVideoUrl(normalizedSrc)) {
     return failed ? (
@@ -365,8 +414,11 @@ export function LearningMaterialManager({
   const [type, setType] = useState<MaterialType>(MATERIAL_TYPE.TEXT)
   const [content, setContent] = useState('')
   const [coverUrl, setCoverUrl] = useState('')
+  const [initialCoverUrl, setInitialCoverUrl] = useState('')
+  const [initialContent, setInitialContent] = useState('')
   const [durationSeconds, setDurationSeconds] = useState('')
   const [status, setStatus] = useState<MaterialStatus>(MATERIAL_STATUS.UNPUBLISHED)
+  const [formError, setFormError] = useState('')
 
   const selected = useMemo(
     () => deferredMaterials.find((item) => item.id === selectedId) ?? null,
@@ -380,6 +432,8 @@ export function LearningMaterialManager({
       setType(selected.type)
       setContent(selected.content)
       setCoverUrl(selected.coverUrl ?? '')
+      setInitialCoverUrl(selected.coverUrl ?? '')
+      setInitialContent(selected.content)
       setDurationSeconds(selected.durationSeconds ? String(selected.durationSeconds) : '')
       setStatus(selected.status)
       return
@@ -389,6 +443,8 @@ export function LearningMaterialManager({
     setType(MATERIAL_TYPE.TEXT)
     setContent('')
     setCoverUrl('')
+    setInitialCoverUrl('')
+    setInitialContent('')
     setDurationSeconds('')
     setStatus(MATERIAL_STATUS.UNPUBLISHED)
   }, [categories, selected])
@@ -402,13 +458,20 @@ export function LearningMaterialManager({
   const categoryName = categories.find((item) => item.id === selected?.categoryId)?.name ?? '-'
 
   const handleSave = () => {
+    setFormError('')
+    if (isNewLocalFilePath(coverUrl, initialCoverUrl) || isNewLocalFilePath(content, initialContent)) {
+      setFormError('检测到本地文件路径。请选择“上传图片/上传视频”按钮上传文件，不能直接保存 C:\\ 或 file:// 路径。')
+      return
+    }
+    const nextCoverUrl = omitUnchangedLocalPath(coverUrl, initialCoverUrl)
+    const nextContent = omitUnchangedLocalPath(content, initialContent)
     onSave({
       id: selected?.id,
       title: title.trim(),
       categoryId,
       type,
-      content: content.trim(),
-      coverUrl: coverUrl.trim() || undefined,
+      content: nextContent,
+      coverUrl: nextCoverUrl || undefined,
       durationSeconds: durationSeconds ? Number(durationSeconds) : undefined,
       status,
     })
@@ -424,6 +487,7 @@ export function LearningMaterialManager({
     }
     const uploaded = onUpload(scene, file)
     setter(uploaded.url)
+    setFormError('')
   }
 
   return (
@@ -476,6 +540,7 @@ export function LearningMaterialManager({
             ]}
           />
         ) : null}
+        {formError ? <p className="form-error">{formError}</p> : null}
 
         <label>
           资料标题
@@ -509,7 +574,10 @@ export function LearningMaterialManager({
               id="learning-cover-upload"
               type="file"
               accept="image/*"
-              onChange={(event) => handleUpload('learning-cover', event.target.files, setCoverUrl)}
+              onChange={(event) => {
+                handleUpload('learning-cover', event.target.files, setCoverUrl)
+                event.currentTarget.value = ''
+              }}
             />
             <button
               type="button"
@@ -538,7 +606,10 @@ export function LearningMaterialManager({
               id="learning-video-upload"
               type="file"
               accept="video/*"
-              onChange={(event) => handleUpload('learning-video', event.target.files, setContent)}
+              onChange={(event) => {
+                handleUpload('learning-video', event.target.files, setContent)
+                event.currentTarget.value = ''
+              }}
             />
             <button
               type="button"
@@ -558,7 +629,10 @@ export function LearningMaterialManager({
               id="learning-image-upload"
               type="file"
               accept="image/*"
-              onChange={(event) => handleUpload('learning-image', event.target.files, setContent)}
+              onChange={(event) => {
+                handleUpload('learning-image', event.target.files, setContent)
+                event.currentTarget.value = ''
+              }}
             />
             <button
               type="button"
@@ -686,8 +760,10 @@ export function QuestionBankManager({
   const [correctAnswers, setCorrectAnswers] = useState<number[]>([])
   const [explanation, setExplanation] = useState('')
   const [imageUrl, setImageUrl] = useState('')
+  const [initialImageUrl, setInitialImageUrl] = useState('')
   const [difficulty, setDifficulty] = useState('3')
   const [enabled, setEnabled] = useState(true)
+  const [formError, setFormError] = useState('')
 
   const selected = useMemo(
     () => deferredQuestions.find((item) => item.id === selectedId) ?? null,
@@ -703,6 +779,7 @@ export function QuestionBankManager({
       setCorrectAnswers(selected.correctAnswers)
       setExplanation(selected.explanation)
       setImageUrl(selected.imageUrl ?? '')
+      setInitialImageUrl(selected.imageUrl ?? '')
       setDifficulty(String(selected.difficulty))
       setEnabled(selected.enabled)
       return
@@ -714,6 +791,7 @@ export function QuestionBankManager({
     setCorrectAnswers([])
     setExplanation('')
     setImageUrl('')
+    setInitialImageUrl('')
     setDifficulty('3')
     setEnabled(true)
   }, [categories, selected])
@@ -748,6 +826,12 @@ export function QuestionBankManager({
   }
 
   const handleSave = () => {
+    setFormError('')
+    if (isNewLocalFilePath(imageUrl, initialImageUrl)) {
+      setFormError('检测到本地文件路径。请选择“上传题图”按钮上传文件，不能直接保存 C:\\ 或 file:// 路径。')
+      return
+    }
+    const nextImageUrl = omitUnchangedLocalPath(imageUrl, initialImageUrl)
     onSave({
       id: selected?.id,
       categoryId,
@@ -756,7 +840,7 @@ export function QuestionBankManager({
       options: type === QUESTION_TYPE.JUDGE ? ['正确', '错误'] : options.map((item) => item.trim()),
       correctAnswers,
       explanation: explanation.trim(),
-      imageUrl: imageUrl.trim() || undefined,
+      imageUrl: nextImageUrl || undefined,
       difficulty: Number(difficulty) as 1 | 2 | 3 | 4 | 5,
       enabled,
     })
@@ -821,6 +905,7 @@ export function QuestionBankManager({
             ]}
           />
         ) : null}
+        {formError ? <p className="form-error">{formError}</p> : null}
 
         <label>
           题干
@@ -906,6 +991,8 @@ export function QuestionBankManager({
                 }
                 const uploaded = onUpload('question-image', file)
                 setImageUrl(uploaded.url)
+                setFormError('')
+                event.currentTarget.value = ''
               }}
             />
             <button

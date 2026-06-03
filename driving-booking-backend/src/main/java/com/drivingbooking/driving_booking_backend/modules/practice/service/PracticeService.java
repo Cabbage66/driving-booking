@@ -121,6 +121,7 @@ public class PracticeService {
 
     @Transactional
     public QuestionDto createQuestion(CreateQuestionRequest request) {
+        rejectLocalMediaPath(request.getImageUrl());
         QuestionBankEntity entity = new QuestionBankEntity();
         entity.setQuestionType(request.getQuestionType());
         entity.setSubjectType(request.getSubjectType());
@@ -145,6 +146,7 @@ public class PracticeService {
         if (current == null) {
             throw BusinessException.of(ErrorCode.NOT_FOUND, "题目不存在");
         }
+        rejectLocalMediaPath(request.getImageUrl());
         QuestionBankEntity update = new QuestionBankEntity();
         update.setId(id);
         update.setQuestionType(request.getQuestionType());
@@ -471,5 +473,15 @@ public class PracticeService {
         dto.setExamStatus(exam.getExamStatus());
         dto.setQuestions(null);
         return dto;
+    }
+
+    private void rejectLocalMediaPath(String value) {
+        if (value == null || value.isBlank()) {
+            return;
+        }
+        String trimmed = value.trim().replaceAll("^['\\\"]|['\\\"]$", "");
+        if (trimmed.matches(".*[A-Za-z]:[\\\\/].*") || trimmed.toLowerCase().startsWith("file://") || trimmed.startsWith("\\\\")) {
+            throw BusinessException.of(ErrorCode.VALIDATION_ERROR, "请先上传本地图片，不能直接保存本地文件路径");
+        }
     }
 }

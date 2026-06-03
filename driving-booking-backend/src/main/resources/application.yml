@@ -6,6 +6,10 @@ spring:
   jackson:
     date-format: yyyy-MM-dd HH:mm:ss
     time-zone: Asia/Shanghai
+  servlet:
+    multipart:
+      max-file-size: ${APP_UPLOAD_MAX_FILE_SIZE:500MB}
+      max-request-size: ${APP_UPLOAD_MAX_REQUEST_SIZE:500MB}
   flyway:
     enabled: ${FLYWAY_ENABLED:true}
     baseline-on-migrate: true
@@ -21,6 +25,8 @@ server:
   port: 8082
   servlet:
     context-path: /api/v1
+  tomcat:
+    max-swallow-size: ${APP_UPLOAD_MAX_SWALLOW_SIZE:500MB}
 
 management:
   endpoints:

@@ -397,7 +397,11 @@ type DashboardVehicleUsage = {
 }
 
 const ACCESS_TOKEN_KEY = 'db_access_token'
-const API_BASE_URL = '/api/v1'
+const API_BASE_URL =
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_BASE_URL) ||
+  (typeof window !== 'undefined' && window.location.hostname === 'localhost'
+    ? 'http://localhost:8082/api/v1'
+    : '/api/v1')
 const LEARNING_SUBJECT_TYPE = 1
 const DEFAULT_PAGE_SIZE = 500
 
@@ -427,11 +431,27 @@ const normalizeDateTime = (value?: string | null): string => {
 
 const MEDIA_SCENES = ['learning-cover', 'learning-image', 'learning-video', 'question-image']
 
+const stripWrappingQuotes = (value: string): string => value.trim().replace(/^["']|["']$/g, '')
+
+const extractLocalFilePath = (value: string): string => {
+  const decoded = stripWrappingQuotes(value)
+  const matched = decoded.match(/[A-Za-z]:[\\/][^"']+/)
+  return matched ? stripWrappingQuotes(matched[0]) : decoded
+}
+
+const isLocalFilePath = (value: string): boolean => {
+  const stripped = extractLocalFilePath(value)
+  return /^[A-Za-z]:[\\/]/.test(stripped) || /^file:\/\//i.test(stripped) || /^\\\\/.test(stripped)
+}
+
 const normalizeResourceUrl = (value?: string | null, fallbackScene?: string): string => {
   if (!value) {
     return ''
   }
-  const trimmed = value.trim()
+  const trimmed = stripWrappingQuotes(value)
+  if (isLocalFilePath(trimmed)) {
+    return extractLocalFilePath(trimmed)
+  }
   if (/^(https?:)?\/\//i.test(trimmed) || /^(data|blob):/i.test(trimmed)) {
     return trimmed
   }
@@ -504,7 +524,11 @@ const request = <T>(method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', path: s
   if (token) {
     xhr.setRequestHeader('Authorization', `Bearer ${token}`)
   }
-  xhr.send(body === undefined ? null : JSON.stringify(body))
+  try {
+    xhr.send(body === undefined ? null : JSON.stringify(body))
+  } catch (error) {
+    throw new Error(`请求后端失败，请确认后端已启动并可访问 ${API_BASE_URL}。${(error as Error).message}`)
+  }
 
   const payload = xhr.responseText ? (JSON.parse(xhr.responseText) as ApiEnvelope<T>) : null
   if (xhr.status < 200 || xhr.status >= 300) {
@@ -526,7 +550,11 @@ const requestMultipart = <T>(path: string, formData: FormData): T => {
   if (token) {
     xhr.setRequestHeader('Authorization', `Bearer ${token}`)
   }
-  xhr.send(formData)
+  try {
+    xhr.send(formData)
+  } catch (error) {
+    throw new Error(`上传失败，请确认后端已启动并可访问 ${API_BASE_URL}。${(error as Error).message}`)
+  }
 
   const payload = xhr.responseText ? (JSON.parse(xhr.responseText) as ApiEnvelope<T>) : null
   if (xhr.status < 200 || xhr.status >= 300) {
