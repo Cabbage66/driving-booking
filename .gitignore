@@ -1,0 +1,51 @@
+# macOS
+.DS_Store
+
+# IDE and editor files
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Dependencies and package-manager caches
+node_modules/
+.pnpm-store/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Frontend build outputs
+dist/
+build/
+.vite/
+
+# Java build outputs
+target/
+*.class
+
+# Runtime files
+logs/
+*.log
+runtime-uploads/
+
+# Local environment and override configs
+.env
+.env.local
+.env.*.local
+application-local.yml
+application-local.yaml
+
+# User-requested exclusions
+docs/
+tools/
+example-front/
+tmp_er_*.py
+tme*.py
+*.zip
+归档*.zip
+
+# Misc temporary files
+*.tmp
+*.bak
+*.orig

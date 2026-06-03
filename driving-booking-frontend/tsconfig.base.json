@@ -1,0 +1,28 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "erasableSyntaxOnly": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true,
+    "baseUrl": ".",
+    "paths": {
+      "@driving-booking/api-client": ["packages/api-client/src/index.ts"],
+      "@driving-booking/auth": ["packages/auth/src/index.ts"],
+      "@driving-booking/business": ["packages/business/src/index.ts"],
+      "@driving-booking/constants": ["packages/constants/src/index.ts"],
+      "@driving-booking/ui": ["packages/ui/src/index.ts"]
+    }
+  }
+}
